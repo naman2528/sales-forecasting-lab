@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sales Forecasting Lab</title>
+<meta name="claude:search" content="An interactive time series forecasting demo. It generates three years of synthetic daily sales with trend, weekly and yearly seasonality and promotions, then compares a seasonal naive baseline, a moving average, Holt-Winters exponential smoothing and a regression model with Fourier terms on a holdout period, reporting MAE, RMSE, MAPE and prediction interval coverage.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{
+  --bg:#070A18;--ink:#F3F5FF;--muted:#A5AED3;--line:rgba(255,255,255,.14);--glass:rgba(255,255,255,.06);--fill:rgba(255,255,255,.07);
+  --cyan:#22E4FF;--magenta:#FF3DA0;--yellow:#FFD84A;--violet:#8B5CF6;--good:#5CFFA8;--grid:rgba(255,255,255,.08);--pre:rgba(0,0,0,.35);
+  --g1:#22E4FF;--g2:#8B5CF6;--g3:#FF3DA0;--grad:linear-gradient(95deg,var(--g1),var(--g2) 48%,var(--g3));
+  --font-display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--font-body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F3F5FD;--ink:#0C1230;--muted:#475177;--line:rgba(12,18,48,.16);--glass:rgba(255,255,255,.78);--fill:rgba(12,18,48,.06);
+  --cyan:#0A86AA;--magenta:#C81E78;--yellow:#A56A00;--violet:#6D3FE0;--good:#0B8F5A;--grid:rgba(12,18,48,.09);--pre:rgba(12,18,48,.06);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(800px 500px at 90% 0%,rgba(139,92,246,.2),transparent 60%),radial-gradient(600px 400px at 0% 100%,rgba(255,61,160,.13),transparent 60%)}
+h1,h2,h3{font-family:var(--font-display);line-height:1.1;margin:0;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0}a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:6px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;flex-wrap:wrap}
+.back{text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--glass);padding:8px 16px;border-radius:999px}
+.back:hover{border-color:var(--cyan)}
+.tag{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero{padding:10px 0 24px}
+.hero h1{font-size:clamp(32px,5.2vw,56px);font-weight:800;margin:8px 0 12px}
+.hero p{color:var(--muted);max-width:68ch;font-size:17px}
+.note{font-size:13.5px;color:var(--muted);border-left:3px solid var(--yellow);padding:6px 12px;margin-top:14px;max-width:80ch;background:var(--fill);border-radius:0 8px 8px 0}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.g21{grid-template-columns:1.25fr .75fr}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0}
+.card h2{font-size:21px;font-weight:700;margin-bottom:4px}
+.card .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+canvas.chart{display:block;width:100%;height:300px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--fill);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.ctl{display:grid;gap:4px;margin-bottom:12px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;gap:8px}
+.ctl output{font-family:var(--font-mono);color:var(--yellow)}
+input[type=range]{width:100%;accent-color:var(--cyan);height:26px}
+input[type=number],select{width:100%;background:var(--fill);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--ink);font:inherit;font-size:15px}
+select option{background:var(--bg);color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--cyan)}
+.btn{border:1.5px solid var(--line);background:var(--glass);color:var(--ink);padding:10px 18px;border-radius:12px;font:600 15px var(--font-body);cursor:pointer;transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--cyan)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#070A18}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-family:var(--font-mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.scroll{overflow-x:auto}
+tr.best td{color:var(--good);font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:#070A18}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--muted);font-size:15px;margin-top:8px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--fill);padding:1px 6px;border-radius:5px}
+.foot{padding:30px 0 50px;color:var(--muted);font-size:13.5px}
+.confm{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;font-size:13.5px;align-items:stretch;max-width:340px}
+.confm div{padding:10px;border-radius:10px;text-align:center;background:var(--fill)}
+.confm .h{background:none;color:var(--muted);font-size:12px;display:grid;place-items:center}
+@media(max-width:900px){.g2,.g3,.g4,.g21{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><div class="wrap">
+<div class="top"><span></span><span class="tag">Lab 03 · Time series</span></div>
+<div class="hero"><h1>Sales <span class="grad">Forecasting</span> Lab</h1>
+<p>Predict the next weeks of daily sales and find out honestly which method works best. Four models are trained on the past and judged on a holdout period they have never seen.</p>
+<p class="note">Sales are synthetic: three years of daily data built from a trend, weekly and yearly cycles, promotions and noise, with a fixed seed. Because the data was built that way, a model that captures those patterns should win, which is exactly what the comparison checks.</p></div>
+
+<div class="kpis" id="kpis"></div>
+<div class="grid g21">
+  <div class="card"><h2>Forecast vs actual</h2><p class="sub">Last 120 training days, then the holdout. The shaded band is a 95% prediction interval.</p>
+    <div class="row" style="margin-bottom:8px"><div class="ctl" style="margin:0;min-width:210px"><label for="model">Model shown</label><select id="model"></select></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="all"> Overlay all models</label></div>
+    <canvas class="chart" id="c-main" style="height:380px"></canvas><div class="legend" id="legend"></div></div>
+  <div class="grid">
+    <div class="card"><h2>Holdout length</h2><div class="ctl"><label for="hz">Days to forecast <output id="o-hz">56</output></label><input type="range" id="hz" min="14" max="90" value="56"></div><p class="sub" style="margin:0">Longer horizons are harder. Watch the errors grow.</p></div>
+    <div class="card"><h2>Holt-Winters settings</h2>
+      <div class="ctl"><label for="al">Level α <output id="o-al"></output></label><input type="range" id="al" min="0.01" max="0.6" step="0.01"></div>
+      <div class="ctl"><label for="be">Trend β <output id="o-be"></output></label><input type="range" id="be" min="0" max="0.2" step="0.005"></div>
+      <div class="ctl"><label for="ga">Seasonal γ <output id="o-ga"></output></label><input type="range" id="ga" min="0.01" max="0.6" step="0.01"></div>
+      <button class="btn primary" id="tune">Auto-tune on training data</button></div>
+  </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Model comparison on the holdout</h2><p class="sub">Lower error is better. The best model on MAPE is highlighted.</p><div class="scroll"><table id="tbl"></table></div></div>
+<details class="card"><summary>How this works</summary><ul>
+<li><b>Seasonal naive:</b> tomorrow equals the same weekday last week. A strong, hard-to-beat baseline.</li>
+<li><b>Moving average:</b> the mean of the last 28 days, repeated forward. Ignores weekdays and trend, so it is a weak baseline.</li>
+<li><b>Holt-Winters (additive, period 7):</b> keeps a level, a trend and seven weekday effects, each updated by exponential smoothing with weights α, β and γ. Auto-tune searches a grid for the weights that minimise one-step-ahead error on training data only.</li>
+<li><b>Regression:</b> least squares on a linear trend, six weekday dummies and two yearly sine and cosine pairs, solved with the normal equations.</li>
+<li><b>Metrics:</b> MAE and RMSE are in sales units, MAPE is the average percentage error. Interval coverage is the share of holdout days that fall inside the 95% band; a well-calibrated band covers about 95%.</li>
+<li><b>No peeking:</b> parameters and residual spread are estimated on training data only.</li></ul></details>
+<div class="foot">Plain JavaScript, no libraries. Same seed, same series, every time.</div>
+</div>
+<script>/* shared helpers for the portfolio lab projects */
+const $ = id => document.getElementById(id);
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeRng(seed){ const u = mulberry32(seed); let spare = null;
+  return { u, n(){ if (spare !== null){ const s = spare; spare = null; return s; } let a = 0, b = 0; while (a === 0) a = u(); b = u(); const r = Math.sqrt(-2*Math.log(a)); spare = r*Math.sin(2*Math.PI*b); return r*Math.cos(2*Math.PI*b); },
+    pois(l){ const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= u(); } while (p > L); return k-1; },
+    exp(m){ return -m*Math.log(1-u()); } }; }
+/* ---- theme sync with the portfolio page ---- */
+(function(){
+  function apply(t){ if (t !== 'light' && t !== 'dark') return; document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('theme', t); } catch(e){} window.dispatchEvent(new Event('themechange')); }
+  let t = null; try { t = localStorage.getItem('theme'); } catch(e){}
+  if (!t){ const h = location.hash.replace('#',''); if (h === 'light' || h === 'dark') t = h; }
+  if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  window.addEventListener('message', e => { if (e.data && e.data.theme) apply(e.data.theme); });
+})();
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* ---- canvas charts ---- */
+function fit(cv){ const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(); const w = r.width, h = r.height; cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h); return { ctx, w, h }; }
+function niceTicks(a,b,n){ const span = b - a, step0 = span/n, mag = Math.pow(10, Math.floor(Math.log10(step0))), r = step0/mag; const step = (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10)*mag; const out = []; for (let v = Math.ceil(a/step)*step; v <= b + 1e-9; v += step) out.push(+v.toPrecision(12)); return out; }
+function axes(cv, o){
+  const { ctx, w, h } = fit(cv); const m = Object.assign({ l:52, r:14, t:14, b:40 }, o.m || {});
+  const pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const X = x => m.l + (x - o.x[0])/(o.x[1]-o.x[0])*pw, Y = y => m.t + ph - (y - o.y[0])/(o.y[1]-o.y[0])*ph;
+  ctx.font = '12px "IBM Plex Mono", monospace'; ctx.lineWidth = 1;
+  const fmt = o.fx || (v => v), fmy = o.fy || (v => v);
+  niceTicks(o.x[0], o.x[1], o.nx || 6).forEach(v => { ctx.strokeStyle = cssv('--grid'); ctx.beginPath(); ctx.moveTo(X(v), m.t); ctx.lineTo(X(v), m.t+ph); ctx.stroke(); ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'center'; ctx.fillText(fmt(v), X(v), m.t+ph+16); });
+  niceTicks(o.y[0], o.y[1], o.ny || 5).forEach(v => { ctx.strokeStyle = cssv('--grid'); ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l+pw, Y(v)); ctx.stroke(); ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'right'; ctx.fillText(fmy(v), m.l-8, Y(v)+4); });
+  ctx.strokeStyle = cssv('--line'); ctx.strokeRect(m.l, m.t, pw, ph);
+  ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'center'; if (o.xl) ctx.fillText(o.xl, m.l+pw/2, h-6);
+  if (o.yl){ ctx.save(); ctx.translate(13, m.t+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(o.yl, 0, 0); ctx.restore(); }
+  return { ctx, w, h, X, Y, m, pw, ph };
+}
+function line(A, xs, ys, color, width, dash){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.strokeStyle = color; c.lineWidth = width || 2; c.setLineDash(dash || []); c.lineJoin = 'round'; c.beginPath(); xs.forEach((x,i) => { const px = A.X(x), py = A.Y(ys[i]); i ? c.lineTo(px,py) : c.moveTo(px,py); }); c.stroke(); c.restore(); }
+function band(A, xs, lo, hi, color){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.fillStyle = color; c.beginPath(); xs.forEach((x,i) => { i ? c.lineTo(A.X(x), A.Y(hi[i])) : c.moveTo(A.X(x), A.Y(hi[i])); }); for (let i = xs.length-1; i >= 0; i--) c.lineTo(A.X(xs[i]), A.Y(lo[i])); c.closePath(); c.fill(); c.restore(); }
+function dots(A, xs, ys, colors, r, alpha){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.globalAlpha = alpha == null ? .75 : alpha; for (let i = 0; i < xs.length; i++){ c.fillStyle = Array.isArray(colors) ? colors[i] : colors; c.beginPath(); c.arc(A.X(xs[i]), A.Y(ys[i]), r || 3, 0, 6.2832); c.fill(); } c.restore(); }
+function text(A, s, x, y, color, align){ A.ctx.fillStyle = color || cssv('--ink'); A.ctx.textAlign = align || 'left'; A.ctx.font = '12px "IBM Plex Mono", monospace'; A.ctx.fillText(s, x, y); }
+/* ---- stats ---- */
+function erf(x){ const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1/(1+0.3275911*x); const y = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x); return s*y; }
+const normCdf = z => 0.5*(1 + erf(z/Math.SQRT2));
+function normInv(p){ /* Acklam */ const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00],b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01],c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00],d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];const pl=0.02425;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+const mean = a => a.reduce((s,x) => s+x, 0)/a.length;
+const std = a => { const m = mean(a); return Math.sqrt(a.reduce((s,x) => s+(x-m)*(x-m), 0)/a.length); };
+const fmtN = (x,d) => Number(x).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d });
+let _redraw = []; function onRedraw(f){ _redraw.push(f); }
+window.addEventListener('resize', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => _redraw.forEach(f => f()), 120); });
+window.addEventListener('themechange', () => _redraw.forEach(f => f()));
+/* inside the portfolio viewer, the back link closes the overlay instead of navigating */
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.back'); if (a && window.parent !== window){ e.preventDefault(); window.parent.postMessage({ closeLab: true }, '*'); } });
+</script>
+<script>
+const rng = makeRng(23), NDAY = 1095, START = new Date(2023, 0, 1), DOW = [32, 22, -8, -5, -3, 0, 10]; /* Sun..Sat offsets */
+const y = [], promo = new Set(); while (promo.size < 14) promo.add(Math.floor(rng.u()*NDAY));
+for (let t = 0; t < NDAY; t++){ const d = new Date(START.getTime() + t*864e5), dw = d.getDay(); y.push(Math.max(20, Math.round(220 + 0.05*t + DOW[dw] + 28*Math.sin(2*Math.PI*(t - 60)/365) + 9*Math.sin(4*Math.PI*t/365) + (promo.has(t) ? 55 : 0) + 11*rng.n()))); }
+const dateStr = t => new Date(START.getTime() + t*864e5).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'2-digit' });
+const dow = t => new Date(START.getTime() + t*864e5).getDay();
+const MODELS = [['sn', 'Seasonal naive (7-day)'], ['ma', 'Moving average (28-day)'], ['hw', 'Holt-Winters (additive)'], ['reg', 'Regression (trend + weekday + yearly)']];
+const COL = { sn:'#FFD84A', ma:'#8B5CF6', hw:'#FF3DA0', reg:'#22E4FF' };
+let H = 56, P = { a:.2, b:.01, g:.15 };
+$('model').innerHTML = MODELS.map(m => `<option value="${m[0]}">${m[1]}</option>`).join(''); $('model').value = 'reg';
+
+function hw(train, h, p){ const m = 7; let lvl = mean(train.slice(0, m)), tr = (mean(train.slice(m, 2*m)) - mean(train.slice(0, m)))/m, s = train.slice(0, m).map(v => v - lvl), sse = 0, n = 0; const res = [];
+  for (let t = m; t < train.length; t++){ const f = lvl + tr + s[t % m], e = train[t] - f; res.push(e); sse += e*e; n++; const ln = p.a*(train[t] - s[t % m]) + (1-p.a)*(lvl + tr); tr = p.b*(ln - lvl) + (1-p.b)*tr; s[t % m] = p.g*(train[t] - ln) + (1-p.g)*s[t % m]; lvl = ln; }
+  const fc = []; for (let i = 1; i <= h; i++) fc.push(lvl + i*tr + s[(train.length + i - 1) % m]); return { fc, sigma: std(res), sse: sse/n }; }
+function tune(train){ let best = null; for (const a of [.03,.06,.1,.15,.25,.4]) for (const b of [0,.002,.005,.01,.03]) for (const g of [.03,.08,.15,.25,.4]){ const r = hw(train, 1, { a, b, g }); if (!best || r.sse < best.sse) best = { a, b, g, sse:r.sse }; } return best; }
+function solve(A, b){ const n = b.length; for (let i = 0; i < n; i++){ let p = i; for (let r = i+1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; for (let r = i+1; r < n; r++){ const f = A[r][i]/A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f*A[i][c]; b[r] -= f*b[i]; } } const x = new Array(n).fill(0); for (let i = n-1; i >= 0; i--){ let s = b[i]; for (let c = i+1; c < n; c++) s -= A[i][c]*x[c]; x[i] = s/A[i][i]; } return x; }
+const feat = t => { const f = [1, t/365]; const d = dow(t); for (let k = 0; k < 6; k++) f.push(d === k ? 1 : 0); for (const h of [1, 2]){ f.push(Math.sin(2*Math.PI*h*t/365)); f.push(Math.cos(2*Math.PI*h*t/365)); } return f; };
+function reg(train, h){ const n = train.length, F = train.map((_, t) => feat(t)), k = F[0].length, A = Array.from({ length:k }, () => new Array(k).fill(0)), b = new Array(k).fill(0);
+  for (let t = 0; t < n; t++) for (let i = 0; i < k; i++){ b[i] += F[t][i]*train[t]; for (let j = 0; j < k; j++) A[i][j] += F[t][i]*F[t][j]; } for (let i = 0; i < k; i++) A[i][i] += 1e-6;
+  const w = solve(A, b), pr = f => f.reduce((s, v, i) => s + v*w[i], 0), res = train.map((v, t) => v - pr(F[t])); const fc = []; for (let i = 0; i < h; i++) fc.push(pr(feat(n + i))); return { fc, sigma: std(res) }; }
+function snaive(train, h){ const n = train.length, fc = []; for (let i = 1; i <= h; i++) fc.push(train[n - 7 + ((i - 1) % 7)]); const res = []; for (let t = 7; t < n; t++) res.push(train[t] - train[t-7]); return { fc, sigma: std(res)/Math.SQRT2*1.0 + 0 }; }
+function mavg(train, h){ const m = mean(train.slice(-28)); const res = train.slice(28).map((v, i) => v - mean(train.slice(i, i + 28))); return { fc: new Array(h).fill(m), sigma: std(res) }; }
+let R = {}, tuned = null;
+function run(){
+  const n = NDAY - H, train = y.slice(0, n), test = y.slice(n);
+  R = { sn: snaive(train, H), ma: mavg(train, H), hw: hw(train, H, P), reg: reg(train, H) };
+  for (const k in R){ const f = R[k].fc, e = f.map((v, i) => test[i] - v); R[k].mae = mean(e.map(Math.abs)); R[k].rmse = Math.sqrt(mean(e.map(v => v*v))); R[k].mape = mean(e.map((v, i) => Math.abs(v)/test[i]))*100; R[k].bias = mean(e); R[k].cov = mean(test.map((v, i) => Math.abs(v - f[i]) <= 1.96*R[k].sigma ? 1 : 0))*100; }
+  const order = Object.keys(R).sort((a, b) => R[a].mape - R[b].mape), best = order[0];
+  $('kpis').innerHTML = [[R[best].mape.toFixed(1) + '%', 'best MAPE · ' + MODELS.find(m => m[0] === best)[1].split(' (')[0]], [R.sn.mape.toFixed(1) + '%', 'seasonal naive baseline MAPE'], [fmtN((1 - R[best].mape/R.sn.mape)*100, 0) + '%', 'error reduction vs baseline'], [fmtN(R[best].rmse, 1), 'best RMSE (units/day)'], [R[$('model').value].cov.toFixed(0) + '%', '95% band coverage, shown model']].map(k => `<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  $('tbl').innerHTML = `<tr><th>Model</th><th>MAE</th><th>RMSE</th><th>MAPE</th><th>Bias</th><th>95% band coverage</th></tr>` + order.map(k => `<tr class="${k === best ? 'best' : ''}"><td>${MODELS.find(m => m[0] === k)[1]}${k === best ? ' ★' : ''}</td><td>${R[k].mae.toFixed(1)}</td><td>${R[k].rmse.toFixed(1)}</td><td>${R[k].mape.toFixed(1)}%</td><td>${R[k].bias >= 0 ? '+' : ''}${R[k].bias.toFixed(1)}</td><td>${R[k].cov.toFixed(0)}%</td></tr>`).join('');
+  draw();
+}
+function draw(){
+  const n = NDAY - H, from = n - 120, xs = []; for (let t = from; t < NDAY; t++) xs.push(t);
+  const hist = y.slice(from), shown = $('all').checked ? Object.keys(R) : [$('model').value];
+  const allv = [...hist]; shown.forEach(k => R[k].fc.forEach((v, i) => allv.push(v - 2*R[k].sigma, v + 2*R[k].sigma)));
+  const A = axes($('c-main'), { x:[from, NDAY - 1], y:[Math.floor(Math.min(...allv)/20)*20, Math.ceil(Math.max(...allv)/20)*20], xl:'date', yl:'units sold', fx:dateStr, nx:5 });
+  A.ctx.fillStyle = 'rgba(139,92,246,.1)'; A.ctx.fillRect(A.X(n - .5), A.m.t, A.X(NDAY - 1) - A.X(n - .5), A.ph); text(A, 'holdout', A.X(n) + 6, A.m.t + 16, cssv('--muted'));
+  line(A, xs.slice(0, 120), hist.slice(0, 120), cssv('--muted'), 1.6); line(A, xs.slice(119), hist.slice(119), cssv('--ink'), 1.9);
+  const fx = []; for (let t = n; t < NDAY; t++) fx.push(t);
+  shown.forEach(k => { if (shown.length === 1){ band(A, fx, R[k].fc.map(v => v - 1.96*R[k].sigma), R[k].fc.map(v => v + 1.96*R[k].sigma), 'rgba(34,228,255,.18)'); } line(A, fx, R[k].fc, COL[k], 2.4, shown.length > 1 && k !== 'reg' ? [] : []); });
+  $('legend').innerHTML = `<span><i style="background:var(--muted)"></i>history</span><span><i style="background:var(--ink)"></i>actual</span>` + shown.map(k => `<span><i style="background:${COL[k]}"></i>${MODELS.find(m => m[0] === k)[1]}</span>`).join('');
+}
+$('hz').addEventListener('input', () => { H = +$('hz').value; $('o-hz').textContent = H; run(); });
+['al','be','ga'].forEach(id => $(id).addEventListener('input', () => { P = { a:+$('al').value, b:+$('be').value, g:+$('ga').value }; sync(); run(); }));
+function sync(){ $('o-al').textContent = P.a.toFixed(2); $('o-be').textContent = P.b.toFixed(3); $('o-ga').textContent = P.g.toFixed(2); $('al').value = P.a; $('be').value = P.b; $('ga').value = P.g; }
+$('tune').addEventListener('click', () => { const t = tune(y.slice(0, NDAY - H)); P = { a:t.a, b:t.b, g:t.g }; sync(); run(); });
+$('model').addEventListener('change', run); $('all').addEventListener('change', draw);
+{ const t = tune(y.slice(0, NDAY - H)); P = { a:t.a, b:t.b, g:t.g }; } sync(); onRedraw(draw); run();
+window.__lab = Object.fromEntries(Object.keys(R).map(k => [k, { mape:+R[k].mape.toFixed(2), rmse:+R[k].rmse.toFixed(1), cov:+R[k].cov.toFixed(0) }]));
+</script></body></html>

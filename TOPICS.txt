@@ -1,0 +1,5 @@
+GitHub topics to add (repo page, gear icon next to About):
+time-series, forecasting, holt-winters, regression, javascript, data-science
+
+Suggested About description:
+Compares four forecasting methods (seasonal naive, moving average, Holt-Winters, regression with weekday and yearly terms) on a holdout period, with prediction intervals and measured coverage.
