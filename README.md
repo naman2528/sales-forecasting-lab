@@ -2,7 +2,7 @@
 
 Compares four forecasting methods (seasonal naive, moving average, Holt-Winters, regression with weekday and yearly terms) on a holdout period, with prediction intervals and measured coverage.
 
-**Live demo:** https://YOUR-GITHUB-USERNAME.github.io/sales-forecasting-lab/  *(works after you enable GitHub Pages, see below)*
+**Live demo:** https://naman2528.github.io/sales-forecasting-lab/  *(works after you enable GitHub Pages, see below)*
 
 ## What it shows
 - 1,095 days of synthetic daily sales with trend, weekly and yearly seasonality, promotions and noise
